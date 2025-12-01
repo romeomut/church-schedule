@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="uk">
+
+<head>
+    <meta charset="utf-8" />
+    <title>Помічник для складання розкладу богослужінь</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <style>
+        /* === подключаем шрифт CyrillicOld.OTF === */
+        @font-face {
+            font-family: "CyrillicOld";
+            src: url("fonts/CyrillicOld.OTF") format("opentype");
+            font-weight: normal;
+            font-style: normal;
+        }
+
+        .saint-toggle-btn {
+            width: 26px;
+            height: 26px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+        }
+
+        body {
+            background-color: #f8f9fa;
+        }
+
+        .time-btn,
+        .service-btn {
+            min-width: 70px;
+        }
+
+        .time-btn.active,
+        .service-btn.active {
+            color: #fff !important;
+            background-color: #0d6efd !important;
+            border-color: #0d6efd !important;
+        }
+
+        .service-pill {
+            font-size: 0.9rem;
+        }
+
+        .day-card.approved {
+            border-color: #198754 !important;
+            background-color: #f1fff5;
+        }
+
+        .day-card.approved .badge-approved {
+            display: inline-block;
+        }
+
+        .badge-approved {
+            display: none;
+        }
+
+        html,
+        body {
+            height: 100%;
+        }
+
+        .main-cols {
+            min-height: 100vh;
+        }
+
+        .main-cols .col-lg-4 > .card {
+            height: 100%;
+        }
+
+        #daysList {
+            overflow-y: auto;
+        }
+
+        .form-check.day-item + .form-check.day-item {
+            padding-top: 0.25rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .day-title {
+            font-weight: 600;
+            line-height: 1.3;
+        }
+
+        .day-saints-list {
+            margin: 0.25rem 0 0 1.25rem;
+            padding-left: 1rem;
+            font-size: 0.9rem;
+            line-height: 1.25;
+        }
+
+        @media (min-width: 992px) {
+            .main-cols {
+                min-height: 100vh;
+            }
+        }
+
+        /* ===== стили для печати (PDF) ===== */
+
+        #printArea {
+            display: none;
+            font-family: "CyrillicOld", "Times New Roman", serif;
+        }
+
+        .print-wrapper {
+            width: 100%;
+            padding-top: 15mm;
+        }
+
+        .print-title-main {
+            text-align: center;
+            font-size: 26pt;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            margin-bottom: 6mm;
+        }
+
+        .print-title-sub {
+            text-align: center;
+            font-size: 16pt;
+            margin-bottom: 12mm;
+        }
+
+        .print-day-block {
+            margin-bottom: 10mm;
+        }
+
+        .print-day-header {
+            text-align: center;
+            font-size: 18pt;
+            font-weight: 700;
+            margin-bottom: 2mm;
+        }
+
+        .print-day-description {
+            text-align: center;
+            font-size: 11pt;
+            margin-bottom: 4mm;
+            white-space: pre-wrap;
+        }
+
+        .print-services-table {
+            border-collapse: collapse;
+            width: 90%;
+            margin: 0 auto;
+            font-size: 11pt;
+        }
+
+        .print-services-table td {
+            border: 1px solid #000;
+            padding: 2mm 4mm;
+        }
+
+        .print-time-cell {
+            width: 55px;
+            text-align: center;
+        }
+
+        .print-text-cell {
+            padding-left: 6mm;
+        }
+
+        @media print {
+            body {
+                margin: 0;
+            }
+
+            /* прячем обычный интерфейс */
+            #appRoot {
+                display: none !important;
+            }
+
+            /* показываем только блок для печати */
+            #printArea {
+                display: block !important;
+                position: static;
+                width: 100%;
+                padding: 0 15mm;
+                box-sizing: border-box;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div id="appRoot" class="container py-4">
+    <h1 class="mb-4">Помічник для складання розкладу богослужінь</h1>
+
+    <div class="row g-4 main-cols">
+        <!-- 1. Вибір дня -->
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header fw-semibold">1. Вибір дня</div>
+                <div class="card-body">
+
+                    <div class="mb-3">
+                        <label for="yearInput" class="form-label">Рік:</label>
+                        <input id="yearInput" type="number" class="form-control form-control-sm"
+                               min="2025" max="2026" />
+                        <div class="form-text">
+                            Доступні роки: 2025–2026.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="monthSelect" class="form-label">Місяць:</label>
+                        <select id="monthSelect" class="form-select form-select-sm">
+                            <option value="1">Січень</option>
+                            <option value="2">Лютий</option>
+                            <option value="3">Березень</option>
+                            <option value="4">Квітень</option>
+                            <option value="5">Травень</option>
+                            <option value="6">Червень</option>
+                            <option value="7">Липень</option>
+                            <option value="8">Серпень</option>
+                            <option value="9">Вересень</option>
+                            <option value="10">Жовтень</option>
+                            <option value="11">Листопад</option>
+                            <option value="12" selected>Грудень</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-2 small text-muted">
+                        Оберіть один день:
+                    </div>
+                    <div id="daysList" class="vstack gap-2">
+                        <div class="loading-indicator">Завантаження...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Формування запису -->
+        <div class="col-lg-8">
+            <div class="card mb-3">
+                <div class="card-header fw-semibold">2. Формування запису</div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label">Обраний день:</label>
+                        <input id="selectedDayDisplay" type="text" class="form-control form-control-sm"
+                               placeholder="Спочатку оберіть день зліва" readonly />
+                    </div>
+
+                    <div class="mb-3">
+                        <div id="saintsSuggestions" class="small"></div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Свято / подія (можна відредагувати):</label>
+                        <textarea id="saintsInput" rows="3" class="form-control form-control-sm"
+                                  placeholder="Тут формується текст свята / події"></textarea>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Час:</label>
+                            <div id="timeButtons" class="d-flex flex-wrap gap-2"></div>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label">Вид богослужіння:</label>
+                            <div id="serviceButtons" class="d-flex flex-wrap gap-2"></div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="small text-muted mb-1">
+                            Оберіть час, потім вид богослужіння.
+                        </div>
+                        <ul id="dayServicesList" class="list-unstyled mb-2"></ul>
+                    </div>
+
+                    <button id="addDayToScheduleBtn" class="btn btn-primary btn-sm">
+                        Додати / оновити день у списку
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. Попередній текст -->
+            <div class="card">
+                <div class="card-header fw-semibold">3. Попередній текст для вставки</div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <button id="saveViberBtn" class="btn btn-success btn-sm me-2">
+                            Зберегти текст для Viber
+                        </button>
+                        <button id="printBtn" class="btn btn-outline-secondary btn-sm">
+                            Версія для друку (PDF)
+                        </button>
+                    </div>
+
+                    <div id="scheduleHeaderText" class="mb-3 fw-semibold"></div>
+                    <div id="daysPreviewContainer" class="vstack gap-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Сюда будет собираться версия для печати -->
+<div id="printArea"></div>
+
+<script>
+    const ALLOWED_YEARS = [2025, 2026];
+
+    let monthData = [];
+    let services = [];
+    let times = [];
+    let currentYear = 2025;
+    let selectedDayObj = null;
+    let selectedTime = "";
+    let currentDayServices = [];
+    let timeOverrides = {};
+    const scheduleByDay = {};
+
+    const yearInput = document.getElementById("yearInput");
+    const monthSelect = document.getElementById("monthSelect");
+    const daysListEl = document.getElementById("daysList");
+    const selectedDayDisplay = document.getElementById("selectedDayDisplay");
+    const saintsInput = document.getElementById("saintsInput");
+    const saintsSuggestionsEl = document.getElementById("saintsSuggestions");
+    const timeButtonsEl = document.getElementById("timeButtons");
+    const serviceButtonsEl = document.getElementById("serviceButtons");
+    const dayServicesListEl = document.getElementById("dayServicesList");
+    const addDayToScheduleBtn = document.getElementById("addDayToScheduleBtn");
+    const daysPreviewContainer = document.getElementById("daysPreviewContainer");
+    const saveViberBtn = document.getElementById("saveViberBtn");
+    const scheduleHeaderText = document.getElementById("scheduleHeaderText");
+    const printBtn = document.getElementById("printBtn");
+    const printArea = document.getElementById("printArea");
+
+    function normalizeYear(value) {
+        let y = parseInt(value, 10);
+        if (!ALLOWED_YEARS.includes(y)) {
+            y = ALLOWED_YEARS[0];
+        }
+        yearInput.value = y;
+        currentYear = y;
+        return y;
+    }
+
+    (function initYear() {
+        const nowYear = new Date().getFullYear();
+        let y = ALLOWED_YEARS.includes(nowYear) ? nowYear : ALLOWED_YEARS[0];
+        yearInput.value = y;
+        currentYear = y;
+    })();
+
+    function getWeekdayName(year, monthNumber, day) {
+        const d = new Date(year, monthNumber - 1, day);
+        const names = ["Неділя", "Понеділок", "Вівторок", "Середа", "Четвер", "Пʼятниця", "Субота"];
+        return names[d.getDay()];
+    }
+
+    function getMonthNameNominativeUpper(m) {
+        const map = {
+            1: "СІЧЕНЬ", 2: "ЛЮТИЙ", 3: "БЕРЕЗЕНЬ", 4: "КВІТЕНЬ",
+            5: "ТРАВЕНЬ", 6: "ЧЕРВЕНЬ", 7: "ЛИПЕНЬ", 8: "СЕРПЕНЬ",
+            9: "ВЕРЕСЕНЬ", 10: "ЖОВТЕНЬ", 11: "ЛИСТОПАД", 12: "ГРУДЕНЬ"
+        };
+        return map[m] || "";
+    }
+
+    function timeToMinutes(t) {
+        const parts = String(t).split(":");
+        return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+    }
+
+    function loadMonthData(monthNumber, year) {
+        const mm = String(monthNumber).padStart(2, "0");
+        const y = year || currentYear;
+        const url = `data/months/${y}/${mm}.json`;
+
+        daysListEl.innerHTML = '<div class="loading-indicator">Завантаження...</div>';
+
+        fetch(url)
+            .then((r) => {
+                if (!r.ok) throw new Error(`Файл не знайдено: ${url}`);
+                return r.json();
+            })
+            .then((data) => {
+                monthData = (data || []).map((item) => {
+                    return Object.assign({}, item, {
+                        weekday: getWeekdayName(y, monthNumber, item.day)
+                    });
+                });
+
+                selectedDayObj = null;
+                selectedTime = "";
+                currentDayServices = [];
+                timeOverrides = {};
+                selectedDayDisplay.value = "";
+                saintsInput.value = "";
+                saintsSuggestionsEl.innerHTML = "";
+                clearTimeActive();
+                renderDaysList();
+                renderCurrentDayServices();
+            })
+            .catch((err) => {
+                console.error("Помилка:", err);
+                monthData = [];
+                daysListEl.innerHTML = `
+                    <div class="error-message">
+                        <strong>Помилка завантаження!</strong><br>
+                        ${err.message}<br><br>
+                        <small>Переконайтеся, що файл існує:<br>
+                        <code>${url}</code></small>
+                    </div>
+                `;
+            });
+    }
+
+    function loadServicesAndTimes() {
+        fetch("data/churchService.json")
+            .then((r) => r.ok ? r.json() : Promise.reject("churchService.json не знайдено"))
+            .then((data) => { services = data || []; renderServiceButtons(); })
+            .catch((err) => {
+                console.error(err);
+                services = ["Літургія", "Вечірня", "Молебень"];
+                renderServiceButtons();
+            });
+
+        fetch("data/time.json")
+            .then((r) => r.ok ? r.json() : Promise.reject("time.json не знайдено"))
+            .then((data) => { times = data || []; renderTimeButtons(); })
+            .catch((err) => {
+                console.error(err);
+                times = ["7:00", "8:00", "17:00"];
+                renderTimeButtons();
+            });
+    }
+
+    function renderDaysList() {
+        daysListEl.innerHTML = "";
+        if (!monthData.length) {
+            daysListEl.innerHTML =
+                '<div class="text-muted small">Немає записів для цього місяця.</div>';
+            return;
+        }
+
+        const MAX_SAINTS_TO_SHOW = 3;
+
+        monthData.forEach((d) => {
+            const id = "day_radio_" + d.day;
+
+            const wrapper = document.createElement("div");
+            wrapper.className = "form-check day-item";
+
+            const input = document.createElement("input");
+            input.type = "radio";
+            input.className = "form-check-input";
+            input.name = "dayRadio";
+            input.id = id;
+            input.value = d.day;
+
+            input.addEventListener("change", () => {
+                onDaySelected(d.day);
+            });
+
+            const label = document.createElement("label");
+            label.className = "form-check-label";
+            label.htmlFor = id;
+
+            const line1 = document.createElement("div");
+            line1.className = "day-title";
+            line1.textContent = `${d.weekday}, ${d.day} ${d.monthName}`;
+            label.appendChild(line1);
+
+            const saintsDiv = document.createElement("div");
+            saintsDiv.className = "small";
+
+            const saintsArr = Array.isArray(d.saints)
+                ? d.saints.filter(Boolean)
+                : (d.saints ? [d.saints] : []);
+
+            if (saintsArr.length) {
+                const ul = document.createElement("ul");
+                ul.className = "day-saints-list";
+
+                saintsArr.slice(0, MAX_SAINTS_TO_SHOW).forEach((s) => {
+                    const li = document.createElement("li");
+                    li.textContent = s;
+                    ul.appendChild(li);
+                });
+
+                if (saintsArr.length > MAX_SAINTS_TO_SHOW) {
+                    const liMore = document.createElement("li");
+                    liMore.textContent = "…та інші святі цього дня";
+                    ul.appendChild(liMore);
+                }
+
+                saintsDiv.appendChild(ul);
+            }
+
+            if (saintsDiv.childNodes.length) {
+                label.appendChild(saintsDiv);
+            }
+
+            wrapper.appendChild(input);
+            wrapper.appendChild(label);
+            daysListEl.appendChild(wrapper);
+        });
+    }
+
+    function renderSaintsSuggestions() {
+        saintsSuggestionsEl.innerHTML = "";
+        if (!selectedDayObj || !Array.isArray(selectedDayObj.saints) || !selectedDayObj.saints.length) {
+            saintsSuggestionsEl.innerHTML = '<span class="text-muted">Немає переліку святих для цього дня.</span>';
+            return;
+        }
+
+        const title = document.createElement("div");
+        title.className = "fw-semibold small mb-1";
+        title.textContent = "Святі цього дня:";
+        saintsSuggestionsEl.appendChild(title);
+
+        const currentText = saintsInput.value || "";
+
+        selectedDayObj.saints.forEach((s) => {
+            if (!s) return;
+            const row = document.createElement("div");
+            row.className = "d-flex align-items-start mb-1";
+
+            const isSelected = currentText.includes(s);
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-sm saint-toggle-btn me-2 " + (isSelected ? "btn-success" : "btn-outline-secondary");
+            btn.textContent = isSelected ? "✓" : "+";
+            btn.addEventListener("click", () => {
+                let txt = saintsInput.value || "";
+                if (!txt.includes(s)) {
+                    saintsInput.value = txt.trim() ? txt.trim() + "\n" + s : s;
+                } else {
+                    saintsInput.value = txt.split(/\r?\n/).filter(line => line.trim() !== s.trim()).join("\n").trim();
+                }
+                renderSaintsSuggestions();
+            });
+
+            const span = document.createElement("span");
+            span.textContent = s;
+
+            row.appendChild(btn);
+            row.appendChild(span);
+            saintsSuggestionsEl.appendChild(row);
+        });
+
+        const addAllBtn = document.createElement("button");
+        addAllBtn.type = "button";
+        addAllBtn.className = "btn btn-link btn-sm p-0";
+        addAllBtn.textContent = "Додати всіх";
+        addAllBtn.addEventListener("click", () => {
+            let txt = saintsInput.value.trim();
+            selectedDayObj.saints.forEach((s) => {
+                if (s && !txt.includes(s)) txt = txt ? txt + "\n" + s : s;
+            });
+            saintsInput.value = txt;
+            renderSaintsSuggestions();
+        });
+        saintsSuggestionsEl.appendChild(addAllBtn);
+    }
+
+    function onDaySelected(dayNumber) {
+        selectedDayObj = monthData.find((d) => d.day === dayNumber);
+        if (!selectedDayObj) return;
+
+        selectedDayDisplay.value = `${selectedDayObj.weekday}, ${selectedDayObj.day} ${selectedDayObj.monthName}`;
+
+        const existing = scheduleByDay[dayNumber];
+        if (existing) {
+            saintsInput.value = existing.description || "";
+            currentDayServices = existing.services ? existing.services.slice() : [];
+            timeOverrides = existing.timeOverrides ? Object.assign({}, existing.timeOverrides) : {};
+        } else {
+            saintsInput.value = "";
+            currentDayServices = [];
+            timeOverrides = {};
+        }
+
+        selectedTime = "";
+        clearTimeActive();
+        renderSaintsSuggestions();
+        renderCurrentDayServices();
+    }
+
+    function clearTimeActive() {
+        timeButtonsEl.querySelectorAll(".time-btn").forEach((b) => b.classList.remove("active"));
+    }
+
+    function renderTimeButtons() {
+        timeButtonsEl.innerHTML = "";
+        if (!times.length) {
+            timeButtonsEl.innerHTML = '<span class="small text-muted">Немає часу.</span>';
+            return;
+        }
+        times.forEach((t) => {
+            const value = typeof t === "string" ? t : (t.value || "");
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-outline-secondary btn-sm time-btn";
+            btn.textContent = value;
+            btn.addEventListener("click", () => {
+                selectedTime = value;
+                clearTimeActive();
+                btn.classList.add("active");
+            });
+            timeButtonsEl.appendChild(btn);
+        });
+    }
+
+    function renderServiceButtons() {
+        serviceButtonsEl.innerHTML = "";
+        if (!services.length) {
+            serviceButtonsEl.innerHTML = '<span class="small text-muted">Немає служб.</span>';
+            return;
+        }
+        services.forEach((s) => {
+            const name = typeof s === "string" ? s : (s.name || "");
+            if (!name) return;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-outline-secondary btn-sm service-btn";
+            btn.textContent = name;
+            btn.addEventListener("click", () => onServiceClicked(name));
+            serviceButtonsEl.appendChild(btn);
+        });
+    }
+
+    function onServiceClicked(serviceName) {
+        if (!selectedDayObj) { alert("Спочатку оберіть день."); return; }
+        if (!selectedTime) { alert("Спочатку оберіть час."); return; }
+        currentDayServices.push({ time: selectedTime, name: serviceName });
+        renderCurrentDayServices();
+    }
+
+    function groupServicesByTime(servicesArr, overrides) {
+        const groups = {};
+        servicesArr.forEach((s) => {
+            if (!groups[s.time]) groups[s.time] = [];
+            groups[s.time].push(s.name);
+        });
+        return Object.keys(groups)
+            .sort((a, b) => timeToMinutes(a) - timeToMinutes(b))
+            .map((time) => {
+                const names = groups[time];
+                const autoText = `${time} – ${names.join(". ")}.`;
+                const text = overrides?.[time]?.trim() || autoText;
+                return { time, names, text };
+            });
+    }
+
+    function renderCurrentDayServices() {
+        dayServicesListEl.innerHTML = "";
+        if (!currentDayServices.length) {
+            dayServicesListEl.innerHTML = '<li class="small text-muted">Немає доданих служб.</li>';
+            return;
+        }
+        groupServicesByTime(currentDayServices, timeOverrides).forEach((g) => {
+            const li = document.createElement("li");
+            li.className = "d-flex justify-content-between align-items-center mb-1 service-pill";
+
+            const leftPart = document.createElement("div");
+            leftPart.innerHTML = `<span>${g.text}</span>
+                <button type="button" class="btn btn-link btn-sm ms-2 p-0 edit-btn">Редагувати</button>`;
+            leftPart.querySelector(".edit-btn").addEventListener("click", () => {
+                const newText = prompt("Змінити текст:", g.text);
+                if (newText !== null) { timeOverrides[g.time] = newText.trim(); renderCurrentDayServices(); }
+            });
+
+            const removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "btn btn-sm btn-outline-danger";
+            removeBtn.textContent = "×";
+            removeBtn.addEventListener("click", () => {
+                currentDayServices = currentDayServices.filter((s) => s.time !== g.time);
+                delete timeOverrides[g.time];
+                renderCurrentDayServices();
+            });
+
+            li.appendChild(leftPart);
+            li.appendChild(removeBtn);
+            dayServicesListEl.appendChild(li);
+        });
+    }
+
+    addDayToScheduleBtn.addEventListener("click", () => {
+        if (!selectedDayObj) { alert("Оберіть день."); return; }
+        const dayKey = selectedDayObj.day;
+        const existing = scheduleByDay[dayKey];
+        if (existing?.approved) { alert("Запис затверджено. Натисніть «Редагувати»."); return; }
+
+        scheduleByDay[dayKey] = {
+            dayInfo: selectedDayObj,
+            description: saintsInput.value.trim(),
+            services: currentDayServices.slice(),
+            timeOverrides: Object.assign({}, timeOverrides),
+            approved: existing?.approved || false
+        };
+        renderDaysPreview();
+    });
+
+    function renderDaysPreview() {
+        daysPreviewContainer.innerHTML = "";
+        const dayNumbers = Object.keys(scheduleByDay).map(Number).sort((a, b) => a - b);
+
+        const monthNum = parseInt(monthSelect.value, 10) || 1;
+        const spaced = getMonthNameNominativeUpper(monthNum).split("").join(" ");
+        scheduleHeaderText.innerHTML = `РОЗКЛАД БОГОСЛУЖІНЬ<br>на ${spaced} місяць`;
+
+        if (!dayNumbers.length) {
+            daysPreviewContainer.innerHTML = '<div class="text-muted small">Немає записів.</div>';
+            return;
+        }
+
+        dayNumbers.forEach((dayNum) => {
+            const entry = scheduleByDay[dayNum];
+            const d = entry.dayInfo;
+
+            const card = document.createElement("div");
+            card.className = "card day-card" + (entry.approved ? " approved" : "");
+
+            const body = document.createElement("div");
+            body.className = "card-body";
+
+            const topRow = document.createElement("div");
+            topRow.className = "d-flex justify-content-between align-items-start";
+
+            const textCol = document.createElement("div");
+            textCol.innerHTML = `<div class="fw-semibold">${d.day} ${d.monthName}, ${d.weekday}</div>`;
+            if (entry.description) {
+                textCol.innerHTML += `<div>${entry.description.replace(/\n/g, "<br>")}</div>`;
+            }
+            const grouped = groupServicesByTime(entry.services || [], entry.timeOverrides || {});
+            if (grouped.length) {
+                const svcDiv = document.createElement("div");
+                svcDiv.className = "mt-2";
+                grouped.forEach((g) => { svcDiv.innerHTML += `<div>${g.text}</div>`; });
+                textCol.appendChild(svcDiv);
+            }
+
+            const btnCol = document.createElement("div");
+            btnCol.className = "d-flex flex-column ms-3 gap-2";
+            btnCol.innerHTML = `<span class="badge bg-success badge-approved">Затверджено</span>`;
+
+            const delBtn = document.createElement("button");
+            delBtn.className = "btn btn-outline-danger btn-sm";
+            delBtn.textContent = "Видалити";
+            delBtn.addEventListener("click", () => {
+                if (confirm("Видалити?")) {
+                    delete scheduleByDay[dayNum];
+                    if (selectedDayObj?.day === dayNum) {
+                        saintsInput.value = ""; currentDayServices = []; timeOverrides = {};
+                        renderCurrentDayServices(); renderSaintsSuggestions();
+                    }
+                    renderDaysPreview();
+                }
+            });
+
+            const toggleBtn = document.createElement("button");
+            toggleBtn.className = entry.approved
+                ? "btn btn-outline-secondary btn-sm"
+                : "btn btn-outline-success btn-sm";
+            toggleBtn.textContent = entry.approved ? "Редагувати" : "Затвердити";
+
+            toggleBtn.addEventListener("click", () => {
+                if (entry.approved) {
+                    entry.approved = false;
+                    const radio = document.querySelector(
+                        `input[name="dayRadio"][value="${d.day}"]`
+                    );
+                    if (radio) radio.checked = true;
+                    onDaySelected(d.day);
+                } else {
+                    entry.approved = true;
+                }
+                renderDaysPreview();
+            });
+
+            btnCol.appendChild(delBtn);
+            btnCol.appendChild(toggleBtn);
+            topRow.appendChild(textCol);
+            topRow.appendChild(btnCol);
+            body.appendChild(topRow);
+            card.appendChild(body);
+            daysPreviewContainer.appendChild(card);
+        });
+    }
+
+    function buildViberText() {
+        const dayNumbers = Object.keys(scheduleByDay).map(Number).sort((a, b) => a - b);
+        if (!dayNumbers.length) return "";
+
+        const spaced = getMonthNameNominativeUpper(parseInt(monthSelect.value, 10) || 1).split("").join(" ");
+        const lines = ["РОЗКЛАД БОГОСЛУЖІНЬ", `на ${spaced} місяць`, ""];
+
+        dayNumbers.forEach((dayNum, idx) => {
+            const entry = scheduleByDay[dayNum];
+            const d = entry.dayInfo;
+            lines.push(`*${d.day} ${(d.monthName || "").toUpperCase()}.*`);
+            lines.push(`${d.weekday}.`);
+            if (entry.description) lines.push(entry.description);
+            groupServicesByTime(entry.services || [], entry.timeOverrides || {}).forEach((g) => lines.push(g.text));
+            if (idx < dayNumbers.length - 1) lines.push("");
+        });
+        return lines.join("\n");
+    }
+
+    saveViberBtn.addEventListener("click", () => {
+        const text = buildViberText();
+        if (!text.trim()) { alert("Немає записів."); return; }
+
+        const fileName = `${String(parseInt(monthSelect.value, 10) || 1).padStart(2, "0")}.${currentYear}.txt`;
+        const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = fileName;
+        a.click();
+        URL.revokeObjectURL(a.href);
+    });
+
+    function reloadMonth() {
+        const m = parseInt(monthSelect.value, 10) || 12;
+        const y = normalizeYear(yearInput.value);
+        Object.keys(scheduleByDay).forEach(k => delete scheduleByDay[k]);
+        renderDaysPreview();
+        loadMonthData(m, y);
+    }
+
+    monthSelect.addEventListener("change", reloadMonth);
+    yearInput.addEventListener("change", reloadMonth);
+
+    // ===== печать / PDF =====
+
+    function buildPrintHtml() {
+        const dayNumbers = Object.keys(scheduleByDay).map(Number).sort((a, b) => a - b);
+        if (!dayNumbers.length) return "";
+
+        const monthNum = parseInt(monthSelect.value, 10) || 1;
+        const monthNameNom = getMonthNameNominativeUpper(monthNum); // ГРУДЕНЬ
+        const spacedMonth = monthNameNom.split("").join(" ");
+
+        let html = `<div class="print-wrapper">
+            <div class="print-title-main">РОЗКЛАД БОГОСЛУЖІНЬ</div>
+            <div class="print-title-sub">на ${spacedMonth} місяць</div>
+        `;
+
+        dayNumbers.forEach((dayNum) => {
+            const entry = scheduleByDay[dayNum];
+            const d = entry.dayInfo;
+            const dayHeader = `${(d.weekday || "").toUpperCase()} — ${d.day} ${(d.monthName || "").toUpperCase()} ${currentYear} Р.`;
+
+            html += `<div class="print-day-block">
+                        <div class="print-day-header">${dayHeader}</div>`;
+
+            if (entry.description) {
+                html += `<div class="print-day-description">${entry.description.replace(/\n/g, "<br>")}</div>`;
+            }
+
+            const grouped = groupServicesByTime(entry.services || [], entry.timeOverrides || {});
+
+            if (grouped.length) {
+                html += `<table class="print-services-table">`;
+                grouped.forEach((g) => {
+                    const textWithoutTime = `${g.names.join(". ")}.`; // без повтора времени
+                    html += `<tr>
+                                <td class="print-time-cell">${g.time}</td>
+                                <td class="print-text-cell">${textWithoutTime}</td>
+                             </tr>`;
+                });
+                html += `</table>`;
+            }
+
+            html += `</div>`;
+        });
+
+        html += `</div>`;
+        return html;
+    }
+
+    printBtn.addEventListener("click", () => {
+        const html = buildPrintHtml();
+        if (!html.trim()) {
+            alert("Немає записів для друку.");
+            return;
+        }
+        printArea.innerHTML = html;
+        window.print();
+    });
+
+    // Ініціалізація
+    loadMonthData(parseInt(monthSelect.value, 10) || 12, currentYear);
+    loadServicesAndTimes();
+    renderDaysPreview();
+</script>
+</body>
+</html>
